@@ -47,7 +47,6 @@ class StripeService
             $unitAmountCents = (int) round(($order->total_amount / max(1, $order->quantity)) * 100);
 
             $session = StripeSession::create([
-                'payment_method_types' => ['card'],
                 'line_items' => [[
                     'price_data' => [
                         'currency' => strtolower($order->currency ?: 'eur'),
