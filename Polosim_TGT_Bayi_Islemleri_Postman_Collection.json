@@ -1,0 +1,497 @@
+{
+  "info": {
+    "_postman_id": "b8a91c20-7f28-4e89-a29d-9c3d11b01234",
+    "name": "Polosim TGT - Bayi Yönetimi ve Kazanç API Koleksiyonu",
+    "description": "Polosim / TGT B2B Portalı için Bayi (Müşteri) oluşturma, silme, bakiye yönetimi, şube işlemleri ve bayi satış/kazanç (ciro/kâr) raporlama API servisleri Postman koleksiyonudur.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://air.polosim.com",
+      "type": "string"
+    },
+    {
+      "key": "authToken",
+      "value": "YOUR_ADMIN_BEARER_TOKEN",
+      "type": "string"
+    },
+    {
+      "key": "dealerId",
+      "value": "8",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Kimlik Doğrulama (Auth)",
+      "item": [
+        {
+          "name": "Admin / Bayi Girişi (Login)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@polosim.com\",\n  \"password\": \"Admin123*!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Sistem yöneticisi veya bayinin sisteme giriş yaparak Bearer token veya oturum anahtarı aldığı uçtur."
+          },
+          "response": [
+            {
+              "name": "Başarılı Giriş (200 OK)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Accept", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"admin@polosim.com\",\n  \"password\": \"Admin123*!\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "auth", "login"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"status\": true,\n  \"message\": \"Giriş başarılı.\",\n  \"token\": \"1|laravel_sanctum_abc123xyz...\",\n  \"user\": {\n    \"id\": 1,\n    \"name\": \"Sistem Yöneticisi\",\n    \"email\": \"admin@polosim.com\",\n    \"role\": \"admin\"\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Bayi (Müşteri) Yönetimi",
+      "item": [
+        {
+          "name": "Bayileri ve Finansal Durumlarını Listele",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/customers",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "customers"]
+            },
+            "description": "Tüm bayileri, kalan bakiyelerini, toplam satış sipariş adetlerini ve ürettikleri toplam kârı özet olarak listeler."
+          },
+          "response": [
+            {
+              "name": "Bayi Listesi Başarılı (200 OK)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  { "key": "Accept", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{authToken}}" }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/customers",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["admin", "customers"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"status\": true,\n  \"data\": [\n    {\n      \"id\": 8,\n      \"name\": \"Mehmet Kaya\",\n      \"company_name\": \"Kaya Turizm Ltd. Şti.\",\n      \"email\": \"info@kayaturizm.com\",\n      \"phone\": \"+905321112233\",\n      \"balance\": \"4500.00\",\n      \"orders_count\": 142,\n      \"orders_sum_profit\": \"25560.00\",\n      \"branches_count\": 2,\n      \"created_at\": \"2026-10-15T11:20:00.000000Z\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Yeni Bayi Oluştur (Add Dealer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mehmet Kaya\",\n  \"company_name\": \"Kaya Turizm Ltd. Şti.\",\n  \"email\": \"info@kayaturizm.com\",\n  \"password\": \"Kaya2026*!\",\n  \"phone\": \"+905321112233\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/customers",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "customers"]
+            },
+            "description": "Sistemde yeni bir bayi (role: customer) hesabı oluşturur."
+          },
+          "response": [
+            {
+              "name": "Bayi Başarıyla Oluşturuldu (200 OK)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Accept", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{authToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Mehmet Kaya\",\n  \"company_name\": \"Kaya Turizm Ltd. Şti.\",\n  \"email\": \"info@kayaturizm.com\",\n  \"password\": \"Kaya2026*!\",\n  \"phone\": \"+905321112233\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/admin/customers",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["admin", "customers"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"status\": true,\n  \"message\": \"Müşteri / Bayi başarıyla tanımlandı.\",\n  \"data\": {\n    \"id\": 8,\n    \"name\": \"Mehmet Kaya\",\n    \"company_name\": \"Kaya Turizm Ltd. Şti.\",\n    \"email\": \"info@kayaturizm.com\",\n    \"phone\": \"+905321112233\",\n    \"role\": \"customer\",\n    \"balance\": \"0.00\",\n    \"created_at\": \"2026-11-21T20:15:00.000000Z\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Bayi Sil (Çıkart)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/customers/{{dealerId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "customers", "{{dealerId}}"]
+            },
+            "description": "Belirtilen ID'ye sahip bayiyi ve ilişkili alt şube/yetkilerini sistemden kaldırır."
+          },
+          "response": [
+            {
+              "name": "Bayi Silindi (200 OK)",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  { "key": "Accept", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{authToken}}" }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/customers/8",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["admin", "customers", "8"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"status\": true,\n  \"message\": \"Müşteri silindi.\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Bayi Bakiye ve Şifre Yönetimi",
+      "item": [
+        {
+          "name": "Bayiye Bakiye Ekle veya Düş",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 5000.00\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/customers/{{dealerId}}/balance",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "customers", "{{dealerId}}", "balance"]
+            },
+            "description": "Bayinin cari bakiyesine para ekler (+5000) veya bakiyeden düşüm yapar (-2000)."
+          },
+          "response": [
+            {
+              "name": "Bakiye Güncellendi (200 OK)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Accept", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{authToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 5000.00\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/admin/customers/8/balance",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["admin", "customers", "8", "balance"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"status\": true,\n  \"message\": \"Mehmet Kaya isimli müşteriye ₺5,000.00 bakiye eklendi. Güncel Bakiye: ₺5,000.00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Bayi Şifresini Sıfırla",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"YeniGucluSifre2026!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/customers/{{dealerId}}/password",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "customers", "{{dealerId}}", "password"]
+            },
+            "description": "Bayinin giriş şifresini yönetici olarak günceller."
+          },
+          "response": [
+            {
+              "name": "Şifre Güncellendi (200 OK)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Accept", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{authToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"password\": \"YeniGucluSifre2026!\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/admin/customers/8/password",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["admin", "customers", "8", "password"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"status\": true,\n  \"message\": \"Mehmet Kaya müşterisinin şifresi başarıyla güncellendi.\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Bayi Satış ve Kazanç (Kâr/Ciro) Raporları",
+      "item": [
+        {
+          "name": "Bayinin Satış ve Kazanç Raporu",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/reports?customer_id={{dealerId}}&date_from=2026-11-01&date_to=2026-11-21",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "reports"],
+              "query": [
+                { "key": "customer_id", "value": "{{dealerId}}", "description": "İlgili bayinin User ID'si" },
+                { "key": "date_from", "value": "2026-11-01", "description": "Filtre başlangıç tarihi (YYYY-MM-DD)" },
+                { "key": "date_to", "value": "2026-11-21", "description": "Filtre bitiş tarihi (YYYY-MM-DD)" },
+                { "key": "branch_id", "value": "", "description": "Opsiyonel alt şube filtresi", "disabled": true },
+                { "key": "search", "value": "", "description": "Arama kelimesi (Sipariş no, ICCID)", "disabled": true }
+              ]
+            },
+            "description": "Seçilen bayinin toplam ne kadar satış yaptığı (adet), toplam ciro (sale_price), sağlayıcı maliyeti (net_price) ve elde ettiği net kazancı (profit) döner."
+          },
+          "response": [
+            {
+              "name": "Kazanç Raporu (200 OK)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  { "key": "Accept", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{authToken}}" }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/reports?customer_id=8&date_from=2026-11-01&date_to=2026-11-21",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["admin", "reports"],
+                  "query": [
+                    { "key": "customer_id", "value": "8" },
+                    { "key": "date_from", "value": "2026-11-01" },
+                    { "key": "date_to", "value": "2026-11-21" }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"status\": true,\n  \"message\": \"Bayi satış ve kazanç verileri başarıyla getirildi.\",\n  \"data\": {\n    \"summary\": {\n      \"customer_id\": 8,\n      \"customer_name\": \"Mehmet Kaya (Kaya Turizm Ltd. Şti.)\",\n      \"currency\": \"TRY\",\n      \"total_sales_count\": 142,\n      \"total_revenue\": 85200.00,\n      \"total_cost\": 59640.00,\n      \"total_profit\": 25560.00,\n      \"profit_margin_percent\": 30.00\n    },\n    \"package_breakdown\": [\n      {\n        \"product_id\": 14,\n        \"product_name\": \"Europe 11 Countries 10GB / 10 Days\",\n        \"total_sales\": 80,\n        \"total_revenue\": 48000.00,\n        \"total_cost\": 33600.00,\n        \"total_profit\": 14400.00\n      },\n      {\n        \"product_id\": 22,\n        \"product_name\": \"AIS Asia 10 Countries 6GB / 8 Days\",\n        \"total_sales\": 62,\n        \"total_revenue\": 37200.00,\n        \"total_cost\": 26040.00,\n        \"total_profit\": 11160.00\n      }\n    ]\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Bayiye Özel Fiyatlandırma (Custom Pricing)",
+      "item": [
+        {
+          "name": "Bayiye Özel İndirimli Paket Fiyatı Ata",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_id\": 8,\n  \"tgt_product_id\": 14,\n  \"custom_price\": 450.00\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/packages/assign",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "packages", "assign"]
+            },
+            "description": "Belirli bir bayiye standart liste fiyatı yerine özel bir alış/satış fiyatı tanımlar."
+          },
+          "response": [
+            {
+              "name": "Özel Fiyat Atandı (200 OK)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Accept", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{authToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customer_id\": 8,\n  \"tgt_product_id\": 14,\n  \"custom_price\": 450.00\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/admin/packages/assign",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["admin", "packages", "assign"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"status\": true,\n  \"message\": \"Fiyat başarıyla atandı.\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Bayi Alt Şube Yönetimi",
+      "item": [
+        {
+          "name": "Bayiye Alt Şube Ekle",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Taksim Şubesi (Otel Resepsiyon)\",\n  \"address\": \"Taksim Meydanı No:12 Beyoğlu / İstanbul\",\n  \"phone\": \"+902122223344\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/customers/{{dealerId}}/branches",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "customers", "{{dealerId}}", "branches"]
+            },
+            "description": "Bayi bünyesinde fiziksel bir satış noktası veya şube açar."
+          },
+          "response": [
+            {
+              "name": "Şube Eklendi (200 OK)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Accept", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{authToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Taksim Şubesi (Otel Resepsiyon)\",\n  \"address\": \"Taksim Meydanı No:12 Beyoğlu / İstanbul\",\n  \"phone\": \"+902122223344\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/admin/customers/8/branches",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["admin", "customers", "8", "branches"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"status\": true,\n  \"message\": \"Mehmet Kaya müşterisine 'Taksim Şubesi (Otel Resepsiyon)' şubesi başarıyla eklendi.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Alt Şubeyi Sil",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/branches/3",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "branches", "3"]
+            },
+            "description": "Belirtilen şubeyi siler."
+          },
+          "response": [
+            {
+              "name": "Şube Silindi (200 OK)",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  { "key": "Accept", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{authToken}}" }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/admin/branches/3",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["admin", "branches", "3"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"status\": true,\n  \"message\": \"Şube silindi.\"\n}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
