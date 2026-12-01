@@ -162,6 +162,11 @@
                         <span>API Ayarları</span>
                     </a>
 
+                    <a href="{{ route('admin.iwc-orders.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition duration-200 {{ request()->routeIs('admin.iwc-orders.*') ? 'bg-amber-50 text-amber-800 border border-amber-200 font-bold shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}">
+                        <i class="fa-solid fa-ticket-simple w-5 text-center text-amber-600"></i>
+                        <span>IWC Sipariş Yönetimi</span>
+                    </a>
+
                 @else
                     <div class="px-3 py-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Bayi / Şube Portalı</div>
 

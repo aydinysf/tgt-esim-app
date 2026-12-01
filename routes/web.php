@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\CustomerController as AdminCustomer;
 use App\Http\Controllers\Admin\PackageController as AdminPackage;
 use App\Http\Controllers\Admin\ReportController as AdminReport;
 use App\Http\Controllers\Admin\SettingController as AdminSetting;
+use App\Http\Controllers\Admin\IwcOrderController as AdminIwcOrder;
 use App\Http\Controllers\Customer\DashboardController as CustomerDashboard;
 use App\Http\Controllers\Customer\IwcController;
 
@@ -57,6 +58,13 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::post('/customers/{customer}/branches', [AdminCustomer::class, 'storeBranch'])->name('customers.branches.store');
     Route::post('/customers/{customer}/password', [AdminCustomer::class, 'updatePassword'])->name('customers.password');
     Route::delete('/branches/{branch}', [AdminCustomer::class, 'destroyBranch'])->name('branches.destroy');
+
+    // IWC Tour Orders Management (Edit stuck orders, Retry IWC, Stripe Refund, Sync Status)
+    Route::get('/iwc-orders', [AdminIwcOrder::class, 'index'])->name('iwc-orders.index');
+    Route::put('/iwc-orders/{id}', [AdminIwcOrder::class, 'update'])->name('iwc-orders.update');
+    Route::post('/iwc-orders/{id}/retry-iwc', [AdminIwcOrder::class, 'retryIwc'])->name('iwc-orders.retry-iwc');
+    Route::post('/iwc-orders/{id}/refund', [AdminIwcOrder::class, 'refund'])->name('iwc-orders.refund');
+    Route::post('/iwc-orders/{id}/sync-status', [AdminIwcOrder::class, 'syncStatus'])->name('iwc-orders.sync-status');
 });
 
 // Authenticated Shared Profile Routes
@@ -79,6 +87,7 @@ Route::middleware(['auth'])->prefix('customer')->name('customer.')->group(functi
         Route::post('/sync', [IwcController::class, 'sync'])->name('sync');
         Route::get('/orders', [IwcController::class, 'orders'])->name('orders');
         Route::post('/orders/{id}/retry-iwc', [IwcController::class, 'retryIwc'])->name('orders.retry-iwc');
+        Route::post('/orders/{id}/refresh-status', [IwcController::class, 'refreshStatus'])->name('orders.refresh-status');
         Route::get('/orders/{id}/detail', [IwcController::class, 'orderDetail'])->name('orders.detail');
         Route::get('/{id}', [IwcController::class, 'show'])->name('show');
         Route::get('/{id}/availability', [IwcController::class, 'getAvailability'])->name('availability');

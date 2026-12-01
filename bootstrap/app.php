@@ -19,9 +19,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => \App\Http\Middleware\RoleMiddleware::class,
         ]);
         
-        // Disable CSRF for webhook route
+        // Disable CSRF for webhook routes
         $middleware->validateCsrfTokens(except: [
             'api/tgt/webhook',
+            'api/stripe/webhook',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
