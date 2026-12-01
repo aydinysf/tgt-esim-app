@@ -13,10 +13,10 @@
 
         <div class="flex items-center gap-2 text-xs text-slate-500 font-medium">
             <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">
-                <i class="fa-solid fa-bolt text-[10px] mr-1"></i> Anında Onay
+                <i class="fa-solid fa-shield-check text-[10px] mr-1"></i> Ön Provizyon Korumalı
             </span>
             <span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 font-bold border border-indigo-200">
-                <i class="fa-brands fa-stripe mr-1"></i> Stripe Korumalı
+                <i class="fa-brands fa-stripe mr-1"></i> Stripe (EUR)
             </span>
         </div>
     </div>
@@ -25,6 +25,20 @@
         <div class="p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold flex items-center gap-2 shadow-sm">
             <i class="fa-solid fa-circle-exclamation text-red-600 text-base"></i>
             <span>{{ session('error') }}</span>
+        </div>
+    @endif
+
+    @if($errors->any())
+        <div class="p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs space-y-1 shadow-sm">
+            <div class="font-bold flex items-center gap-1.5">
+                <i class="fa-solid fa-triangle-exclamation text-red-600"></i>
+                <span>Lütfen formdaki hataları düzeltin:</span>
+            </div>
+            <ul class="list-disc pl-5 space-y-0.5">
+                @foreach($errors->all() as $err)
+                    <li>{{ $err }}</li>
+                @endforeach
+            </ul>
         </div>
     @endif
 
@@ -58,34 +72,79 @@
                     {{ $product->getLocalizedName('tr') }}
                 </h1>
 
-                <!-- Short summary description -->
-                <div class="text-sm text-slate-600 leading-relaxed border-l-2 border-amber-500 pl-4 py-1">
-                    {!! $product->getLocalizedDescription('tr') !!}
-                </div>
+                @php
+                    $descHtml = (string) ($product->getLocalizedDescription('tr') ?? '');
+                    $descPlain = trim(html_entity_decode(strip_tags($descHtml), ENT_QUOTES, 'UTF-8'));
+                @endphp
+                @if($descPlain !== '')
+                    <div class="text-sm text-slate-600 leading-relaxed border-l-2 border-amber-500 pl-4 py-1">
+                        {!! $descHtml !!}
+                    </div>
+                @endif
             </div>
 
-            <!-- Contents & Inclusions (Accordion / Content blocks) -->
-            @php $contents = $product->contents_data ?? []; @endphp
-            @if(!empty($contents))
+            <!-- Contents & Inclusions (Hides empty blocks & renders YouTube <oembed> as responsive iframes) -->
+            @php
+                $contents = $product->contents_data ?? [];
+                $renderedContents = [];
+                foreach ($contents as $contentItem) {
+                    $title = is_array($contentItem['title'] ?? null)
+                        ? ($contentItem['title']['tr'] ?? $contentItem['title']['en'] ?? reset($contentItem['title']))
+                        : ($contentItem['title'] ?? 'Bilgi');
+                    $rawText = is_array($contentItem['text'] ?? null)
+                        ? ($contentItem['text']['tr'] ?? $contentItem['text']['en'] ?? reset($contentItem['text']))
+                        : ($contentItem['text'] ?? '');
+                    $rawText = (string) $rawText;
+
+                    // Transform CKEditor <oembed url="...youtube..."> into real responsive YouTube iframe
+                    $processedHtml = preg_replace_callback(
+                        '/<oembed[^>]+url=["\']([^"\']+)["\'][^>]*><\/oembed>/i',
+                        function ($m) {
+                            $url = $m[1];
+                            if (preg_match('/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([A-Za-z0-9_\-]{11})/', $url, $ym)) {
+                                $vid = e($ym[1]);
+                                return '<div class="relative w-full aspect-video rounded-xl overflow-hidden border border-slate-200 bg-black my-2">'
+                                     . '<iframe src="https://www.youtube.com/embed/' . $vid . '" class="w-full h-full" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>'
+                                     . '</div>';
+                            }
+                            return '';
+                        },
+                        $rawText
+                    );
+
+                    // Strip empty <figure class="media"></figure> wrappers left behind if non-YouTube
+                    $hasMedia = (bool) preg_match('/<(iframe|img|video)\b/i', $processedHtml);
+                    $plainText = trim(preg_replace('/\x{00A0}|\s+/u', ' ', html_entity_decode(strip_tags($processedHtml), ENT_QUOTES, 'UTF-8')));
+
+                    if ($plainText === '' && !$hasMedia) {
+                        continue;
+                    }
+
+                    $renderedContents[] = [
+                        'title' => trim((string) $title) ?: 'Bilgi',
+                        'html' => $processedHtml,
+                    ];
+                }
+            @endphp
+
+            @if(!empty($renderedContents))
                 <div class="space-y-4">
-                    @foreach($contents as $idx => $contentItem)
-                        @php
-                            $title = is_array($contentItem['title'] ?? null) ? ($contentItem['title']['tr'] ?? $contentItem['title']['en'] ?? reset($contentItem['title'])) : ($contentItem['title'] ?? 'Bilgi');
-                            $text = is_array($contentItem['text'] ?? null) ? ($contentItem['text']['tr'] ?? $contentItem['text']['en'] ?? reset($contentItem['text'])) : ($contentItem['text'] ?? '');
-                        @endphp
+                    @foreach($renderedContents as $cItem)
                         <div class="glass-card rounded-2xl p-6 bg-white border border-slate-200 space-y-3">
                             <h3 class="text-base font-bold text-slate-900 flex items-center gap-2.5">
-                                @if(stripos($title, 'cancellation') !== false || stripos($title, 'iptal') !== false)
+                                @if(stripos($cItem['title'], 'cancellation') !== false || stripos($cItem['title'], 'iptal') !== false)
                                     <i class="fa-solid fa-shield-halved text-emerald-600"></i>
-                                @elseif(stripos($title, 'menu') !== false)
+                                @elseif(stripos($cItem['title'], 'menu') !== false)
                                     <i class="fa-solid fa-utensils text-amber-600"></i>
+                                @elseif(stripos($cItem['title'], 'video') !== false)
+                                    <i class="fa-brands fa-youtube text-red-600"></i>
                                 @else
                                     <i class="fa-solid fa-circle-info text-blue-600"></i>
                                 @endif
-                                <span>{{ $title }}</span>
+                                <span>{{ $cItem['title'] }}</span>
                             </h3>
                             <div class="prose prose-sm text-xs text-slate-600 leading-relaxed max-w-none">
-                                {!! $text !!}
+                                {!! $cItem['html'] !!}
                             </div>
                         </div>
                     @endforeach
@@ -106,19 +165,17 @@
                     </div>
                     <div class="text-right">
                         <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 inline-flex items-center gap-1">
-                            <i class="fa-solid fa-credit-card"></i> Kredi Kartı (Stripe)
+                            <i class="fa-solid fa-credit-card"></i> Kredi Kartı (EUR)
                         </span>
                     </div>
                 </div>
 
-                <!-- Booking Form -->
-                <form action="{{ route('customer.iwc.checkout') }}" method="POST" id="bookingForm" class="space-y-4">
+                <!-- Booking Form (autocomplete="off" prevents browser from injecting stale tourist info) -->
+                <form action="{{ route('customer.iwc.checkout') }}" method="POST" id="bookingForm" autocomplete="off" class="space-y-4">
                     @csrf
                     <input type="hidden" name="product_id" value="{{ $product->id }}">
                     <input type="hidden" name="availability_type" id="productAvailabilityType" value="{{ $availabilityType ?? $product->availability_type ?? 'time_point' }}">
-
-                    <!-- Hidden service_time: for time_period defaults to 00:00, for time_point filled on slot select -->
-                    <input type="hidden" name="service_time" id="selectedServiceTime" value="{{ ($availabilityType ?? $product->availability_type) === 'time_period' ? '00:00' : '' }}">
+                    <input type="hidden" name="service_time" id="selectedServiceTime" value="{{ ($availabilityType ?? $product->availability_type) === 'time_period' ? '00:00' : old('service_time', '') }}">
 
                     <!-- Step 1: Select Variant / Package Type -->
                     <div>
@@ -129,33 +186,42 @@
                             @forelse($variants as $v)
                                 @php
                                     $vLabel = is_array($v['label'] ?? null) ? ($v['label']['tr'] ?? $v['label']['en'] ?? reset($v['label'])) : ($v['label'] ?? 'Standart Katılım');
+                                    $vLabel = trim((string) $vLabel) !== '' ? trim((string) $vLabel) : ('Seçenek #' . $v['id']);
                                     $vPrice = (float) ($v['price']['amount'] ?? $product->price);
+                                    $isChecked = old('product_variant_id') !== null
+                                        ? ((string) old('product_variant_id') === (string) $v['id'])
+                                        : $loop->first;
                                 @endphp
                                 <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 cursor-pointer hover:border-amber-400 transition bg-slate-50 has-[:checked]:bg-amber-50/50 has-[:checked]:border-amber-500">
                                     <div class="flex items-center gap-3">
                                         <input type="radio" name="product_variant_id" value="{{ $v['id'] }}" data-price="{{ $vPrice }}"
-                                            class="variant-radio text-amber-600 focus:ring-amber-500" {{ $loop->first ? 'checked' : '' }} onchange="calculateTotal()">
+                                            class="variant-radio text-amber-600 focus:ring-amber-500" {{ $isChecked ? 'checked' : '' }} onchange="onVariantChanged()">
                                         <div class="text-xs font-bold text-slate-800">{{ $vLabel }}</div>
                                     </div>
                                     <span class="text-xs font-extrabold text-slate-900">€{{ number_format($vPrice, 2) }}</span>
                                 </label>
                             @empty
-                                <input type="hidden" name="product_variant_id" value="0" data-price="{{ $product->price }}">
+                                <input type="hidden" name="product_variant_id" id="singleVariantInput" value="0" data-price="{{ $product->price }}">
                                 <div class="text-xs text-slate-500 italic">Standart Rezervasyon</div>
                             @endforelse
                         </div>
                     </div>
 
-                    <!-- Step 2: Select Date -->
+                    <!-- Step 2: Select Date (min = tomorrow in Europe/Istanbul) -->
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1.5">
                             2. Rezervasyon Tarihi <span class="text-red-500">*</span>
                         </label>
                         <div class="relative">
-                            <input type="date" name="service_date" id="serviceDateInput" min="{{ date('Y-m-d') }}" value="{{ date('Y-m-d', strtotime('+1 day')) }}"
+                            <input type="date" name="service_date" id="serviceDateInput"
+                                min="{{ $minServiceDate }}"
+                                value="{{ old('service_date', $minServiceDate) }}"
                                 class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:border-amber-500 focus:bg-white transition"
                                 onchange="onDateChanged(this.value)" required>
                         </div>
+                        <p class="text-[10px] text-slate-400 mt-1">
+                            İstanbul saatiyle en erken yarın ({{ $minServiceDate }}) için rezervasyon yapılabilir.
+                        </p>
                     </div>
 
                     <!-- Step 3: Available Time Slots (ONLY for time_point) -->
@@ -192,7 +258,7 @@
                             <button type="button" onclick="adjustQty(-1)" class="w-10 h-10 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 font-bold hover:bg-slate-100 transition active:scale-95 flex items-center justify-center">
                                 <i class="fa-solid fa-minus text-xs"></i>
                             </button>
-                            <input type="number" name="quantity" id="quantityInput" value="1" min="1" max="50"
+                            <input type="number" name="quantity" id="quantityInput" value="{{ old('quantity', 1) }}" min="1" max="50"
                                 class="w-20 text-center py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-extrabold text-slate-900 focus:outline-none focus:border-amber-500"
                                 onchange="calculateTotal()" readonly>
                             <button type="button" onclick="adjustQty(1)" class="w-10 h-10 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 font-bold hover:bg-slate-100 transition active:scale-95 flex items-center justify-center">
@@ -201,75 +267,99 @@
                         </div>
                     </div>
 
-                    <!-- Step 5: Dynamic Required Order Data (If requested by IWC) -->
-                    @php $reqFields = $requiredOrderData ?? $product->required_order_data ?? []; @endphp
+                    <!-- Step 5: Dynamic Variant-Filtered Required Order Data -->
+                    @php
+                        $reqFields = $requiredOrderData ?? $product->required_order_data ?? [];
+                        usort($reqFields, fn ($a, $b) => ((int) ($a['sort_order'] ?? 0)) <=> ((int) ($b['sort_order'] ?? 0)));
+                    @endphp
                     @if(!empty($reqFields))
-                        <div class="pt-3 border-t border-slate-100 space-y-3">
+                        <div id="requiredFieldsSection" class="pt-3 border-t border-slate-100 space-y-3">
                             <div class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                                 <i class="fa-solid fa-list-check text-amber-600"></i>
-                                <span>Deneyim İçin Gerekli Ek Bilgiler</span>
+                                <span>Seçilen Paket İçin Gerekli Ek Bilgiler</span>
                             </div>
 
                             @foreach($reqFields as $field)
                                 @php
                                     $fieldKey = $field['key'] ?? '';
+                                    if ($fieldKey === '') continue;
                                     $fieldLabel = $field['label'] ?? ucfirst(str_replace('_', ' ', $fieldKey));
-                                    $fieldType = $field['type'] ?? 'text';
+                                    $fieldType = strtolower((string) ($field['type'] ?? 'text'));
                                     $isRequired = !empty($field['required']);
-                                    $options = $field['options'] ?? [];
+                                    $options = is_array($field['options'] ?? null) ? $field['options'] : [];
+                                    $appliesAll = !empty($field['applies_to_all_variants']) || !array_key_exists('applies_to_all_variants', $field);
+                                    $variantIds = array_map('intval', is_array($field['variant_ids'] ?? null) ? $field['variant_ids'] : []);
+                                    $oldVal = old("required_data.{$fieldKey}", '');
                                 @endphp
-                                <div>
+                                <div class="required-field-wrapper"
+                                     data-applies-all="{{ $appliesAll ? '1' : '0' }}"
+                                     data-variant-ids="{{ json_encode($variantIds) }}"
+                                     data-is-required="{{ $isRequired ? '1' : '0' }}">
                                     <label class="block text-[11px] font-bold text-slate-700 mb-1">
                                         {{ $fieldLabel }} @if($isRequired)<span class="text-red-500">*</span>@endif
                                     </label>
 
                                     @if($fieldType === 'select' && !empty($options))
-                                        <select name="required_data[{{ $fieldKey }}]" {{ $isRequired ? 'required' : '' }}
-                                            class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-amber-500">
+                                        <select name="required_data[{{ $fieldKey }}]" autocomplete="off"
+                                            class="req-field-input w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-amber-500">
                                             <option value="">Seçiniz...</option>
                                             @foreach($options as $opt)
-                                                <option value="{{ $opt }}">{{ $opt }}</option>
+                                                <option value="{{ $opt }}" {{ (string) $oldVal === (string) $opt ? 'selected' : '' }}>{{ $opt }}</option>
                                             @endforeach
                                         </select>
                                     @elseif($fieldType === 'textarea')
-                                        <textarea name="required_data[{{ $fieldKey }}]" rows="2" {{ $isRequired ? 'required' : '' }}
-                                            class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-amber-500"></textarea>
+                                        <textarea name="required_data[{{ $fieldKey }}]" rows="2" autocomplete="off" placeholder="{{ $fieldLabel }}"
+                                            class="req-field-input w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-amber-500">{{ $oldVal }}</textarea>
+                                    @elseif($fieldType === 'email')
+                                        <input type="email" name="required_data[{{ $fieldKey }}]" value="{{ $oldVal }}" autocomplete="off" placeholder="ornek@domain.com"
+                                            class="req-field-input w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-amber-500">
+                                    @elseif($fieldType === 'datetime')
+                                        <input type="datetime-local" name="required_data[{{ $fieldKey }}]" value="{{ $oldVal }}" autocomplete="off"
+                                            class="req-field-input w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-amber-500">
                                     @elseif($fieldType === 'date')
-                                        <input type="date" name="required_data[{{ $fieldKey }}]" {{ $isRequired ? 'required' : '' }}
-                                            class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-amber-500">
+                                        <input type="date" name="required_data[{{ $fieldKey }}]" value="{{ $oldVal }}" autocomplete="off"
+                                            class="req-field-input w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-amber-500">
                                     @elseif($fieldType === 'time')
-                                        <input type="time" name="required_data[{{ $fieldKey }}]" {{ $isRequired ? 'required' : '' }}
-                                            class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-amber-500">
+                                        <input type="time" name="required_data[{{ $fieldKey }}]" value="{{ $oldVal }}" autocomplete="off"
+                                            class="req-field-input w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-amber-500">
                                     @elseif($fieldType === 'number')
-                                        <input type="number" name="required_data[{{ $fieldKey }}]" {{ $isRequired ? 'required' : '' }}
-                                            class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-amber-500">
+                                        <input type="number" name="required_data[{{ $fieldKey }}]" value="{{ $oldVal }}" autocomplete="off" placeholder="{{ $fieldLabel }}"
+                                            class="req-field-input w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-amber-500">
                                     @else
-                                        <input type="text" name="required_data[{{ $fieldKey }}]" placeholder="{{ $fieldLabel }}" {{ $isRequired ? 'required' : '' }}
-                                            class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-amber-500">
+                                        <input type="text" name="required_data[{{ $fieldKey }}]" value="{{ $oldVal }}" autocomplete="off" placeholder="{{ $fieldLabel }}"
+                                            class="req-field-input w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-amber-500">
                                     @endif
                                 </div>
                             @endforeach
                         </div>
                     @endif
 
-                    <!-- Step 6: Contact Information -->
+                    <!-- Step 6: Contact Information (Empty by default — never pre-filled with dealer account name) -->
                     <div class="pt-3 border-t border-slate-100 space-y-3">
-                        <div class="text-xs font-bold text-slate-700">İletişim & Rezervasyon Sahibi</div>
+                        <div class="text-xs font-bold text-slate-700">Katılımcı / Rezervasyon Sahibi</div>
                         <div class="grid grid-cols-2 gap-2.5">
-                            <input type="text" name="customer_first_name" placeholder="Adınız *" value="{{ Auth::user()->name }}" required
-                                class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-amber-500">
-                            <input type="text" name="customer_last_name" placeholder="Soyadınız *" required
-                                class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-amber-500">
+                            <div>
+                                <input type="text" name="customer_first_name" placeholder="Katılımcı Adı *"
+                                    value="{{ old('customer_first_name', '') }}" autocomplete="off" minlength="2" required
+                                    class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-amber-500">
+                            </div>
+                            <div>
+                                <input type="text" name="customer_last_name" placeholder="Katılımcı Soyadı *"
+                                    value="{{ old('customer_last_name', '') }}" autocomplete="off" minlength="2" required
+                                    class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-amber-500">
+                            </div>
                         </div>
-                        <input type="email" name="customer_email" placeholder="E-posta Adresi *" value="{{ Auth::user()->email }}" required
+                        <input type="email" name="customer_email" placeholder="Katılımcı E-posta Adresi *"
+                            value="{{ old('customer_email', '') }}" autocomplete="off" required
                             class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-amber-500">
-                        <input type="tel" name="customer_phone" placeholder="Telefon Numarası (Örn: +905321234567) *" required
-                            class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-amber-500">
-                        
-                        @if(empty($reqFields) || !collect($reqFields)->contains('key', 'hotel_name'))
-                            <input type="text" name="hotel_name" placeholder="Konaklayacağınız Otel Adı (Opsiyonel)"
+                        <div>
+                            <input type="tel" name="customer_phone" placeholder="Telefon (Örn: +905321234567) *"
+                                value="{{ old('customer_phone', '') }}" autocomplete="off"
+                                pattern="^\+?[0-9\s\-\(\)\.]{8,20}$"
+                                title="Uluslararası telefon formatında giriniz. Örn: +905321234567" required
                                 class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-amber-500">
-                        @endif
+                            <span class="text-[10px] text-slate-400 block mt-1">Uluslararası format (E.164) otomatik doğrulanır. Örn: +905321234567</span>
+                        </div>
                     </div>
 
                     <!-- Total Amount Summary Box -->
@@ -283,7 +373,7 @@
                             <span id="summaryQuantity" class="font-bold">1 Kişi</span>
                         </div>
                         <div class="pt-2 border-t border-slate-200 flex items-center justify-between">
-                            <span class="text-sm font-extrabold text-slate-900">Toplam Ödenecek:</span>
+                            <span class="text-sm font-extrabold text-slate-900">Toplam Ödenecek (EUR):</span>
                             <span class="text-xl font-black text-emerald-700" id="summaryTotalAmount">€{{ number_format($product->price, 2) }}</span>
                         </div>
                     </div>
@@ -303,7 +393,7 @@
                             <i class="fa-brands fa-stripe"></i>
                         </div>
                         <p class="text-[10px] text-slate-400">
-                            256-bit SSL Güvenli Ödeme. Bakiye hesabınızdan düşülmez, kartınızdan tahsil edilir.
+                            Ödeme önce provizyon olarak alınır; IWC rezervasyonu onaylanmazsa tahsilat yapılmadan iptal edilir.
                         </p>
                     </div>
                 </form>
@@ -317,6 +407,68 @@
 <script>
     const isTimePeriod = "{{ ($availabilityType ?? $product->availability_type) === 'time_period' ? '1' : '0' }}" === '1';
     let currentUnitPrice = {{ (float) $product->price }};
+
+    function getSelectedVariantId() {
+        const checkedRadio = document.querySelector('.variant-radio:checked');
+        if (checkedRadio) {
+            return parseInt(checkedRadio.value, 10);
+        }
+        const singleInput = document.getElementById('singleVariantInput');
+        return singleInput ? parseInt(singleInput.value, 10) : null;
+    }
+
+    function updateRequiredFieldsForVariant() {
+        const selectedVariantId = getSelectedVariantId();
+        const section = document.getElementById('requiredFieldsSection');
+        if (!section) return;
+
+        const wrappers = section.querySelectorAll('.required-field-wrapper');
+        let visibleCount = 0;
+
+        wrappers.forEach(wrapper => {
+            const appliesAll = wrapper.getAttribute('data-applies-all') === '1';
+            let variantIds = [];
+            try {
+                variantIds = JSON.parse(wrapper.getAttribute('data-variant-ids') || '[]');
+            } catch (e) {
+                variantIds = [];
+            }
+            const isReq = wrapper.getAttribute('data-is-required') === '1';
+
+            const allowed = appliesAll || (selectedVariantId !== null && variantIds.includes(selectedVariantId));
+            const inputs = wrapper.querySelectorAll('.req-field-input');
+
+            if (allowed) {
+                wrapper.classList.remove('hidden');
+                visibleCount++;
+                inputs.forEach(inp => {
+                    inp.disabled = false;
+                    if (isReq) {
+                        inp.setAttribute('required', 'required');
+                    } else {
+                        inp.removeAttribute('required');
+                    }
+                });
+            } else {
+                wrapper.classList.add('hidden');
+                inputs.forEach(inp => {
+                    inp.disabled = true;
+                    inp.removeAttribute('required');
+                });
+            }
+        });
+
+        if (visibleCount === 0) {
+            section.classList.add('hidden');
+        } else {
+            section.classList.remove('hidden');
+        }
+    }
+
+    function onVariantChanged() {
+        calculateTotal();
+        updateRequiredFieldsForVariant();
+    }
 
     function adjustQty(amount) {
         const input = document.getElementById('quantityInput');
@@ -346,7 +498,9 @@
     function selectSlot(btn, time) {
         document.getElementById('selectedServiceTime').value = time;
         document.querySelectorAll('.slot-btn').forEach(b => {
-            b.className = 'slot-btn px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 font-bold text-xs text-center hover:border-amber-400 transition';
+            if (!b.disabled) {
+                b.className = 'slot-btn px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 font-bold text-xs text-center hover:border-amber-400 transition';
+            }
         });
         btn.className = 'slot-btn px-2.5 py-2 rounded-xl border border-amber-500 bg-amber-50 text-amber-800 font-bold text-xs text-center transition';
     }
@@ -364,7 +518,7 @@
 
         if (loading) loading.classList.remove('hidden');
 
-        fetch(`{{ route('customer.iwc.availability', $product->id) }}?date=${date}`)
+        fetch(`{{ route('customer.iwc.availability', $product->id) }}?date=${encodeURIComponent(date)}`)
             .then(res => res.json())
             .then(data => {
                 if (loading) loading.classList.add('hidden');
@@ -372,7 +526,7 @@
                     container.innerHTML = '';
                     let firstSelected = false;
 
-                    data.slots.forEach((slot, index) => {
+                    data.slots.forEach(slot => {
                         const time = slot.start_time;
                         const isFull = slot.status === 'full' || slot.available === 0;
 
@@ -384,24 +538,27 @@
                         const disabledAttr = isFull ? 'disabled' : '';
                         const isCurrent = document.getElementById('selectedServiceTime').value === time;
 
-                        const btnClass = isFull 
+                        const btnClass = isFull
                             ? 'slot-btn opacity-40 cursor-not-allowed px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-400 font-semibold text-xs text-center'
-                            : (isCurrent 
+                            : (isCurrent
                                 ? 'slot-btn px-2.5 py-2 rounded-xl border border-amber-500 bg-amber-50 text-amber-800 font-bold text-xs text-center transition'
                                 : 'slot-btn px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 font-bold text-xs text-center hover:border-amber-400 transition');
 
                         container.innerHTML += `
                             <button type="button" class="${btnClass}" ${disabledAttr} onclick="selectSlot(this, '${time}')">
-                                ${time} ${isFull ? '<span class=\"text-[9px] block text-red-500\">Dolu</span>' : ''}
+                                ${time} ${isFull ? '<span class="text-[9px] block text-red-500">Dolu</span>' : ''}
                             </button>
                         `;
                     });
 
                     if (!firstSelected) {
+                        document.getElementById('selectedServiceTime').value = '';
                         container.innerHTML = '<div class="col-span-3 text-center py-2 text-xs text-red-500 font-semibold">Bu tarihte uygun saat slotu bulunmamaktadır.</div>';
                     }
                 } else {
-                    container.innerHTML = '<div class="col-span-3 text-center py-2 text-xs text-slate-400">Bu tarihte uygun slot bulunamadı.</div>';
+                    document.getElementById('selectedServiceTime').value = '';
+                    const msg = data.message || 'Bu tarihte uygun saat slotu bulunamadı.';
+                    container.innerHTML = `<div class="col-span-3 text-center py-2 text-xs text-red-500 font-semibold">${msg}</div>`;
                 }
             })
             .catch(() => {
@@ -410,9 +567,8 @@
             });
     }
 
-    // Initial calculation on page load
     document.addEventListener('DOMContentLoaded', function() {
-        calculateTotal();
+        onVariantChanged();
         if (!isTimePeriod) {
             const dateInput = document.getElementById('serviceDateInput');
             if (dateInput && dateInput.value) {

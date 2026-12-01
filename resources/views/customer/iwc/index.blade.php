@@ -16,7 +16,7 @@
             </p>
         </div>
 
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
             <!-- Sync Button -->
             <form action="{{ route('customer.iwc.sync') }}" method="POST" class="inline">
                 @csrf
@@ -35,7 +35,7 @@
                     <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Ödeme Yöntemi</span>
                     <div class="text-xs font-black text-slate-800 flex items-center gap-1.5">
                         <i class="fa-solid fa-credit-card text-emerald-600"></i>
-                        <span>Kredi Kartı & 3D Secure</span>
+                        <span>Kredi Kartı (EUR)</span>
                     </div>
                 </div>
             </div>
@@ -48,35 +48,28 @@
         </div>
     </div>
 
-    @if(session('success'))
-        <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2 shadow-sm">
-            <i class="fa-solid fa-circle-check text-emerald-600 text-base"></i>
-            <span>{{ session('success') }}</span>
-        </div>
-    @endif
-    @if(session('info'))
-        <div class="p-4 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs font-semibold flex items-center gap-2 shadow-sm">
-            <i class="fa-solid fa-circle-info text-blue-600 text-base"></i>
-            <span>{{ session('info') }}</span>
-        </div>
-    @endif
-    @if(session('error'))
-        <div class="p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold flex items-center gap-2 shadow-sm">
-            <i class="fa-solid fa-circle-exclamation text-red-600 text-base"></i>
-            <span>{{ session('error') }}</span>
-        </div>
-    @endif
-
-    <!-- Search & Filter Toolbar -->
+    <!-- Search & Filter Toolbar (Live debounced search + Ara / Temizle button) -->
     <div class="glass-card p-4 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
-        <!-- Search Input Form -->
-        <form method="GET" action="{{ route('customer.iwc.index') }}" class="relative w-full md:w-96" data-no-loader>
-            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-            <input type="text" name="search" value="{{ $search }}" placeholder="Tur veya deneyim adı ara..." 
-                class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-amber-500 focus:bg-white transition">
+        <form id="tourSearchForm" method="GET" action="{{ route('customer.iwc.index') }}" class="flex items-center gap-2 w-full md:w-[440px]" data-no-loader>
+            <div class="relative flex-1">
+                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                <input type="text" id="tourSearchInput" name="search" value="{{ $search }}" placeholder="Tur veya deneyim adı ara..."
+                    autocomplete="off"
+                    class="w-full pl-9 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-amber-500 focus:bg-white transition">
+                @if($search !== '')
+                    <a href="{{ route('customer.iwc.index', $sort !== 'default' ? ['sort' => $sort] : []) }}"
+                       title="Aramayı Temizle"
+                       class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs">
+                        <i class="fa-solid fa-xmark"></i>
+                    </a>
+                @endif
+            </div>
             @if($sort !== 'default')
                 <input type="hidden" name="sort" value="{{ $sort }}">
             @endif
+            <button type="submit" class="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold rounded-xl transition shrink-0 shadow-sm">
+                Ara
+            </button>
         </form>
 
         <!-- Right Controls: Sort & Count -->
@@ -102,8 +95,7 @@
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         @forelse($products as $product)
             @php
-                $variants = $product->variants_data ?? [];
-                $firstVariant = $variants[0] ?? null;
+                $displayVariants = $product->getDisplayVariants();
             @endphp
             <div class="glass-card rounded-2xl p-6 flex flex-col justify-between space-y-5 hover:border-amber-400 hover:shadow-md transition duration-200 relative group bg-white border border-slate-200">
                 <div class="space-y-3.5">
@@ -113,7 +105,7 @@
                             <i class="fa-solid fa-compass text-[11px]"></i>
                             <span>{{ ucfirst($product->type ?: 'Deneyim') }}</span>
                         </span>
-                        
+
                         @if($product->availability_type === 'time_period')
                             <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1" title="Gün Boyu Geçerli">
                                 <i class="fa-solid fa-calendar-day text-[9px]"></i>
@@ -137,15 +129,12 @@
                         {!! strip_tags($product->getLocalizedDescription('tr') ?: 'Bu deneyim için detaylı bilgi ve rezervasyon seçeneklerini inceleyin.') !!}
                     </div>
 
-                    <!-- Highlights / Variants info -->
-                    @if(!empty($variants))
+                    <!-- Highlights / Variants info (Only renders variants with non-empty labels) -->
+                    @if(!empty($displayVariants))
                         <div class="pt-2 border-t border-slate-100 flex flex-wrap gap-1.5">
-                            @foreach(array_slice($variants, 0, 2) as $variant)
-                                @php
-                                    $vLabel = is_array($variant['label'] ?? null) ? ($variant['label']['tr'] ?? $variant['label']['en'] ?? reset($variant['label'])) : ($variant['label'] ?? 'Varyant');
-                                @endphp
+                            @foreach(array_slice($displayVariants, 0, 2) as $variant)
                                 <span class="px-2 py-0.5 bg-slate-100 rounded text-[11px] font-semibold text-slate-700 border border-slate-200 truncate max-w-[200px]">
-                                    <i class="fa-solid fa-check text-[9px] text-emerald-600 mr-1"></i>{{ $vLabel }}
+                                    <i class="fa-solid fa-check text-[9px] text-emerald-600 mr-1"></i>{{ $variant['_display_label'] }}
                                 </span>
                             @endforeach
                         </div>
@@ -198,3 +187,27 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    (function() {
+        const input = document.getElementById('tourSearchInput');
+        const form = document.getElementById('tourSearchForm');
+        if (!input || !form) return;
+
+        let debounceTimer = null;
+        let lastSubmitted = input.value.trim();
+
+        input.addEventListener('input', function() {
+            clearTimeout(debounceTimer);
+            const current = input.value.trim();
+            debounceTimer = setTimeout(function() {
+                if (current !== lastSubmitted) {
+                    lastSubmitted = current;
+                    form.submit();
+                }
+            }, 450);
+        });
+    })();
+</script>
+@endpush

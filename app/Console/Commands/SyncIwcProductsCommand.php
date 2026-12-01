@@ -22,11 +22,26 @@ class SyncIwcProductsCommand extends Command
 
             if (!empty($result['status']) && !empty($result['data']['products'])) {
                 $count = 0;
+                $skipped = 0;
                 foreach ($result['data']['products'] as $pData) {
+                    $amount = (float) ($pData['price']['amount'] ?? 0);
+                    $status = strtolower((string) ($pData['status'] ?? 'available'));
+                    if ($amount <= 0 || $status !== 'available') {
+                        // Remove stale €0 / unavailable test products (e.g. "1gb")
+                        if (!empty($pData['id'])) {
+                            IwcProduct::where('id', $pData['id'])->delete();
+                        }
+                        $skipped++;
+                        continue;
+                    }
+
                     $this->saveProduct($pData);
                     $count++;
                 }
-                $this->info("Successfully synced {$count} products from IWC API.");
+                // Also ensure no €0 products remain
+                IwcProduct::where('price', '<=', 0)->delete();
+
+                $this->info("Successfully synced {$count} products from IWC API ({$skipped} skipped).");
                 return self::SUCCESS;
             }
 
