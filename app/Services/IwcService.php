@@ -124,13 +124,18 @@ class IwcService
                 return $response->json();
             }
 
-            Log::error('IWC API createOrder failed: ' . $response->body());
-            $errorMsg = $response->json('message') ?? 'IWC sipariş oluşturulamadı (' . $response->status() . ')';
+            $json = $response->json();
+            Log::error('IWC API createOrder failed', [
+                'status_code' => $response->status(),
+                'message' => $json['message'] ?? null,
+                'errors' => $json['errors'] ?? null,
+            ]);
+            $errorMsg = $json['message'] ?? 'IWC sipariş oluşturulamadı (' . $response->status() . ')';
             return [
                 'status' => false,
                 'message' => $errorMsg,
-                'data' => $response->json('data') ?? null,
-                'errors' => $response->json('errors') ?? null,
+                'data' => $json['data'] ?? null,
+                'errors' => $json['errors'] ?? null,
                 'status_code' => $response->status(),
                 'raw_body' => $response->body(),
             ];
